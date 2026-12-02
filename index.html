@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>⚔️ Taskbar Hero</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 30% 15%,#1b2338,#070a11 75%);
+    font-family:'Segoe UI',system-ui,sans-serif;color:#dbe4f0;padding:16px;
+  }
+  .window{
+    width:430px;max-width:100%;
+    background:linear-gradient(180deg,#161d2c,#0d1220);
+    border:1px solid #2a3550;border-radius:14px;overflow:hidden;
+    box-shadow:0 24px 70px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  /* ── titlebar ── */
+  .titlebar{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:9px 14px;background:linear-gradient(90deg,#1e2a44,#151f38);
+    border-bottom:1px solid #2a3550;font-size:13px;font-weight:600;letter-spacing:.3px;
+  }
+  .titlebar .stats{display:flex;gap:12px;font-weight:700;font-size:13px}
+  .titlebar .stats span{color:#8fa3c4}
+  .titlebar .stats b{color:#ffd93d}
+  #reset{
+    background:#22304d;border:1px solid #34456b;color:#8fa3c4;
+    width:22px;height:22px;border-radius:6px;cursor:pointer;font-size:12px;line-height:1;
+    margin-left:10px;transition:.15s;
+  }
+  #reset:hover{background:#2e4066;color:#fff}
+
+  /* ── arena ── */
+  .arena{
+    display:grid;grid-template-columns:1fr auto 1fr;gap:8px;
+    padding:18px 16px 12px;align-items:start;
+  }
+  .fighter{position:relative;text-align:center}
+  .sprite{
+    font-size:54px;line-height:1.1;transition:transform .1s,filter .2s;
+    filter:drop-shadow(0 6px 12px rgba(0,0,0,.6));
+    user-select:none;
+  }
+  .sprite.hit{animation:shake .22s ease}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-7px) rotate(-5deg)}
+    75%{transform:translateX(7px) rotate(5deg)}
+  }
+  .fname{font-size:11.5px;color:#8fa3c4;margin:5px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hpbar{
+    height:12px;background:#0a0f1a;border:1px solid #263250;border-radius:7px;
+    overflow:hidden;position:relative;
+  }
+  .hpfill{
+    height:100%;width:100%;border-radius:6px;transition:width .12s linear;
+    background:linear-gradient(90deg,#2ecc71,#7bffb0);
+  }
+  .hpfill.enemy{background:linear-gradient(90deg,#e74c3c,#ff8a75)}
+  .xpbar{height:5px;background:#0a0f1a;border-radius:4px;margin-top:5px;overflow:hidden}
+  .xpfill{height:100%;width:0;background:linear-gradient(90deg,#7b5cff,#c4a4ff);transition:width .15s}
+  .hptext{font-size:10.5px;color:#6f83a6;margin-top:4px;font-variant-numeric:tabular-nums}
+  .vs{
+    align-self:center;font-size:11px;font-weight:800;color:#3f5madd;color:#44557e;
+    padding-top:20px;letter-spacing:1px;
+  }
+
+  /* ── floating text ── */
+  .float{
+    position:absolute;top:6px;left:50%;transform:translateX(-50%);
+    font-weight:800;font-size:15px;pointer-events:none;white-space:nowrap;
+    text-shadow:0 2px 8px #000,0 0 2px #000;
+    animation:floatUp .9s ease-out forwards;
+  }
+  @keyframes floatUp{
+    0%{opacity:0;transform:translate(-50%,4px) scale(.7)}
+    18%{opacity:1;transform:translate(-50%,-8px) scale(1.15)}
+    100%{opacity:0;transform:translate(-50%,-52px) scale(1)}
+  }
+  .float.dmg{color:#ff6b6b}
+  .float.crit{color:#ffd93d;font-size:21px}
+  .float.gold{color:#ffd93d}
+  .float.level{color:#7bffb0;font-size:16px}
+
+  /* ── log ── */
+  .log{
+    margin:0 16px 12px;padding:8px 10px;min-height:58px;
+    background:#0a0f1a;border:1px solid #1e2842;border-radius:9px;
+    font-size:11.5px;line-height:1.55;color:#8fa3c4;overflow:hidden;
+  }
+  .log div{animation:fadeIn .3s ease}
+  .log div:first-child{color:#c6d4ec}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+  /* ── shop ── */
+  .shop{
+    padding:0 16px 16px;display:flex;flex-direction:column;gap:7px;
+  }
+  .shop-title{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#5b6f96;margin:2px 0 3px}
+  .buy{
+    display:flex;align-items:center;gap:10px;width:100%;
+    background:linear-gradient(180deg,#1a2338,#141b2c);
+    border:1px solid #2a3550;border-radius:9px;padding:7px 11px;
+    color:#dbe4f0;cursor:pointer;text-align:left;font-family:inherit;
+    transition:.14s;
+  }
+  .buy:hover:not(:disabled){border-color:#4a6bb0;background:linear-gradient(180deg,#22304d,#19213a);transform:translateY(-1px)}
+  .buy:active:not(:disabled){transform:translateY(0) scale(.99)}
+  .buy:disabled{opacity:.42;cursor:not-allowed}
+  .buy .ic{font-size:19px;width:24px;text-align:center;flex-shrink:0}
+  .buy .info{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
+  .buy .info b{font-size:12.5px;font-weight:700}
+  .buy .info small{font-size:10.5px;color:#7d90b3}
+  .buy .price{font-size:12.5px;font-weight:800;color:#ffd93d;white-space:nowrap;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<div class="window">
+  <div class="titlebar">
+    <div>⚔️ Taskbar Hero</div>
+    <div class="stats">
+      <span>Ур. <b id="lvl">1</b></span>
+      <span>💰 <b id="gold">0</b></span>
+      <button id="reset" title="Начать заново">↺</button>
+    </div>
+  </div>
+
+  <div class="arena">
+    <div class="fighter" id="heroSide">
+      <div class="sprite" id="heroSprite">🧙</div>
+      <div class="fname" id="heroName">Герой · Ур.1</div>
+      <div class="hpbar"><div class="hpfill" id="heroHp"></div></div>
+      <div class="hptext" id="heroHpText">100/100</div>
+      <div class="xpbar"><div class="xpfill" id="heroXp"></div></div>
+    </div>
+
+    <div class="vs">VS</div>
+
+    <div class="fighter" id="enemySide">
+      <div class="sprite" id="enemySprite">❓</div>
+      <div class="fname" id="enemyName">...</div>
+      <div class="hpbar"><div class="hpfill enemy" id="enemyHp"></div></div>
+      <div class="hptext" id="enemyHpText"></div>
+    </div>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <div class="shop" id="shop">
+    <div class="shop-title">🛒 Улучшения</div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   СОСТОЯНИЕ ИГРЫ
+   ═══════════════════════════════════════════════ */
+const $ = s => document.querySelector(s);
+
+const G = {
+  hero: {
+    level: 1, xp: 0, xpNext: 20,
+    hp: 100, maxHp: 100,
+    atk: 5,
+    atkSpeed: 1.0,      // секунд между ударами
+    crit: 0.10, critMult: 2,
+    regen: 1,           // HP/сек
+    gold: 0
+  },
+  enemy: null,
+  tier: 0,
+  heroTimer: 0,
+  enemyTimer: 0,
+  spawnDelay: 0.6,
+  dead: false,
+  deadTimer: 0,
+  logs: []
+};
+
+const upgradeState = {};   // id -> сколько куплено
+
+/* ═══════════════════════════════════════════════
+   ПРОТИВНИКИ
+   ═══════════════════════════════════════════════ */
+const MOBS = [
+  {n:'Крыса',        i:'🐀'}, {n:'Летучая мышь', i:'🦇'},
+  {n:'Слизень',      i:'🟢'}, {n:'Волк',         i:'🐺'},
+  {n:'Паук',         i:'🕷️'}, {n:'Кабан',        i:'🐗'},
+  {n:'Скелет',       i:'💀'}, {n:'Призрак',      i:'👻'},
+  {n:'Гоблин',       i:'👺'}, {n:'Огр',          i:'👹'},
+  {n:'Змея',         i:'🐍'}, {n:'Скорпион',     i:'🦂'}
+];
+const BOSSES = [
+  {n:'Король крыс',    i:'🐀'}, {n:'Древний дракон', i:'🐉'},
+  {n:'Демон бездны',   i:'😈'}, {n:'Титан',          i:'🗿'},
+  {n:'Король личей',   i:'☠️'}
+];
+
+/* ═══════════════════════════════════════════════
+   УЛУЧШЕНИЯ
+   ═══════════════════════════════════════════════ */
+const UPGRADES = [
+  { id:'atk',   ic:'⚔️', name:'Атака',        desc:'+2 к урону',        base:15, scale:1.55,
+    apply:h => h.atk += 2 },
+  { id:'hp',    ic:'❤️', name:'Здоровье',     desc:'+20 макс. HP',      base:20, scale:1.62,
+    apply:h => { h.maxHp += 20; h.hp = h.maxHp; } },
+  { id:'speed', ic:'⚡', name:'Скорость',     desc:'−7% КД атаки',      base:40, scale:1.95,
+    apply:h => h.atkSpeed = Math.max(0.25, h.atkSpeed * 0.93) },
+  { id:'crit',  ic:'🎯', name:'Крит',         desc:'+4% шанс крита',    base:35, scale:1.85,
+    apply:h => h.crit = Math.min(0.90, h.crit + 0.04) },
+  { id:'regen', ic:'💚', name:'Регенерация',  desc:'+1 HP/сек',         base:30, scale:1.75,
+    apply:h => h.regen += 1 }
+];
+
+/* ═══════════════════════════════════════════════
+   СПАВН ПРОТИВНИКОВ
+   ═══════════════════════════════════════════════ */
+function spawnEnemy() {
+  G.tier++;
+  const t = G.tier;
+  const isBoss = t % 10 === 0;
+  const pool = isBoss ? BOSSES : MOBS;
+  const p = pool[Math.floor(Math.random() * pool.length)];
+
+  let hp   = 18 + t * 10;
+  let atk  = 3 + t * 1.1;
+  let gold = 8 + t * 3;
+  let xp   = 8 + t * 3;
+
+  if (isBoss) { hp *= 2.2; atk *= 1.2; gold *= 6; xp *= 6; }
+
+  G.enemy = {
+    name: p.n, icon: p.i,
+    hp: Math.round(hp), maxHp: Math.round(hp),
+    atk: Math.round(atk),
+    gold: Math.round(gold), xp: Math.round(xp),
+    isBoss
+  };
+  G.heroTimer  = 0.25;
+  G.enemyTimer = 1.5;
+}
+
+/* ═══════════════════════════════════════════════
+   БОЙ
+   ═══════════════════════════════════════════════ */
+function heroAttack() {
+  if (!G.enemy) return;
+  const h = G.hero, e = G.enemy;
+
+  const crit = Math.random() < h.crit;
+  const dmg  = Math.round(h.atk * (crit ? h.critMult : 1));
+  e.hp -= dmg;
+
+  floatText(dmg, crit ? 'crit' : 'dmg', 'enemy');
+  shake('enemy');
+
+  if (e.hp <= 0) killEnemy();
+}
+
+function enemyAttack() {
+  if (!G.enemy) return;
+  const h = G.hero, e = G.enemy;
+
+  h.hp -= e.atk;
+  floatText(e.atk, 'dmg', 'hero');
+  shake('hero');
+
+  if (h.hp <= 0) { h.hp = 0; heroDie(); }
+}
+
+function killEnemy() {
+  const e = G.enemy, h = G.hero;
+
+  h.gold += e.gold;
+  h.xp   += e.xp;
+
+  floatText('+' + e.gold + '💰', 'gold', 'enemy');
+  addLog(`${e.icon} ${e.name} повержен! +${e.gold}💰 +${e.xp} XP`);
+
+  G.enemy = null;
+  G.spawnDelay = 0.55;
+  checkLevel();
+}
+
+function heroDie() {
+  const h = G.hero;
+  G.dead = true;
+  G.deadTimer = 3;
+  h.gold = Math.floor(h.gold * 0.9);
+  G.enemy = null;
+  addLog('💀 Герой пал! Возрождение через 3 сек… (−10% золота)');
+}
+
+function revive() {
+  G.dead = false;
+  G.hero.hp = G.hero.maxHp;
+  G.enemy = null;
+  G.spawnDelay = 0.5;
+  G.heroTimer = 0;
+  G.enemyTimer = 0;
+  addLog('✨ Герой возрождён и полон сил!');
+}
+
+/* ═══════════════════════════════════════════════
+   ОПЫТ И УРОВНИ
+   ═══════════════════════════════════════════════ */
+function checkLevel() {
+  const h = G.hero;
+  while (h.xp >= h.xpNext) {
+    h.xp -= h.xpNext;
+    h.level++;
+    h.xpNext = Math.round(h.xpNext * 1.32);
+    h.maxHp += 22;
+    h.hp = h.maxHp;
+    h.atk += 3;
+    addLog(`⭐ УРОВЕНЬ ${h.level}! +22 HP, +3 атака, полное лечение`);
+    floatText('LEVEL UP!', 'level', 'hero');
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   МАГАЗИН
+   ═══════════════════════════════════════════════ */
+function priceOf(u) {
+  return Math.round(u.base * Math.pow(u.scale, upgradeState[u.id] || 0));
+}
+
+function buildShop() {
+  const shop = $('#shop');
+  UPGRADES.forEach(u => {
+    upgradeState[u.id] = upgradeState[u.id] || 0;
+
+    const b = document.createElement('button');
+    b.className = 'buy';
+    b.dataset.id = u.id;
+    b.innerHTML =
+      `<span class="ic">${u.ic}</span>
+       <span class="info"><b>${u.name}</b><small>${u.desc}</small></span>
+       <span class="price">0💰</span>`;
+    b.onclick = () => buyUpgrade(u);
+    shop.appendChild(b);
+  });
+}
+
+function buyUpgrade(u) {
+  const p = priceOf(u);
+  if (G.hero.gold < p) return;
+
+  G.hero.gold -= p;
+  upgradeState[u.id]++;
+  u.apply(G.hero);
+
+  addLog(`${u.ic} ${u.name} улучшена (ур. ${upgradeState[u.id]})`);
+  floatText(u.ic, 'level', 'hero');
+  updateShop();
+}
+
+function updateShop() {
+  UPGRADES.forEach(u => {
+    const b = document.querySelector(`.buy[data-id="${u.id}"]`);
+    if (!b) return;
+    const p = priceOf(u);
+    b.querySelector('.price').textContent = p + '💰';
+    b.disabled = G.hero.gold < p;
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   ЭФФЕКТЫ
+   ═══════════════════════════════════════════════ */
+function floatText(text, cls, side) {
+  const parent = side === 'hero' ? $('#heroSide') : $('#enemySide');
+  const d = document.createElement('div');
+  d.className = 'float ' + cls;
+  d.textContent = text;
+  d.style.left = (35 + Math.random() * 30) + '%';
+  parent.appendChild(d);
+  setTimeout(() => d.remove(), 900);
+}
+
+function shake(side) {
+  const el = side === 'hero' ? $('#heroSprite') : $('#enemySprite');
+  el.classList.remove('hit');
+  void el.offsetWidth;
+  el.classList.add('hit');
+}
+
+function addLog(msg) {
+  G.logs.unshift(msg);
+  G.logs = G.logs.slice(0, 4);
+  $('#log').innerHTML = G.logs.map(m => `<div>${m}</div>`).join('');
+}
+
+/* ═══════════════════════════════════════════════
+   РЕНДЕР
+   ═══════════════════════════════════════════════ */
+function render() {
+  const h = G.hero;
+
+  $('#lvl').textContent  = h.level;
+  $('#gold').textContent = Math.floor(h.gold);
+
+  $('#heroName').textContent   = 'Герой · Ур.' + h.level;
+  $('#heroHp').style.width     = Math.max(0, h.hp / h.maxHp * 100) + '%';
+  $('#heroHpText').textContent = Math.ceil(h.hp) + '/' + h.maxHp;
+  $('#heroXp').style.width     = (h.xp / h.xpNext * 100) + '%';
+  $('#heroSprite').style.opacity = G.dead ? 0.25 : 1;
+  $('#heroSprite').style.filter  = G.dead ? 'grayscale(1)' : '';
+
+  if (G.enemy) {
+    const e = G.enemy;
+    $('#enemySprite').textContent = e.icon;
+    $('#enemyName').textContent   = (e.isBoss ? '👑 ' : '') + e.name;
+    $('#enemyHp').style.width     = Math.max(0, e.hp / e.maxHp * 100) + '%';
+    $('#enemyHpText').textContent = Math.max(0, Math.ceil(e.hp)) + '/' + e.maxHp;
+    $('#enemySprite').style.fontSize = e.isBoss ? '62px' : '54px';
+  } else {
+    $('#enemySprite').textContent = '❓';
+    $('#enemyName').textContent   = '...';
+    $('#enemyHp').style.width     = '0%';
+    $('#enemyHpText').textContent = '';
+  }
+
+  updateShop();
+}
+
+/* ═══════════════════════════════════════════════
+   ИГРОВОЙ ЦИКЛ
+   ═══════════════════════════════════════════════ */
+let lastTime = performance.now();
+
+function loop(now) {
+  let dt = (now - lastTime) / 1000;
+  lastTime = now;
+  if (dt > 0.25) dt = 0.25;   // защита от лагов вкладки
+
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  const h = G.hero;
+
+  /* мёртв */
+  if (G.dead) {
+    G.deadTimer -= dt;
+    if (G.deadTimer <= 0) revive();
+    return;
+  }
+
+  /* регенерация */
+  if (h.hp < h.maxHp) h.hp = Math.min(h.maxHp, h.hp + h.regen * dt);
+
+  /* пауза между врагами */
+  if (!G.enemy) {
+    G.spawnDelay -= dt;
+    if (G.spawnDelay <= 0) spawnEnemy();
+    return;
+  }
+
+  /* атака героя */
+  G.heroTimer -= dt;
+  if (G.heroTimer <= 0) {
+    G.heroTimer = h.atkSpeed;
+    heroAttack();
+  }
+
+  /* атака врага */
+  if (G.enemy) {
+    G.enemyTimer -= dt;
+    if (G.enemyTimer <= 0) {
+      G.enemyTimer = 1.5;
+      enemyAttack();
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   СОХРАНЕНИЕ
+   ═══════════════════════════════════════════════ */
+function save() {
+  try {
+    localStorage.setItem('taskbarHero', JSON.stringify({
+      hero: G.hero,
+      ups: upgradeState,
+      tier: G.tier,
+      logs: G.logs
+    }));
+  } catch (e) {}
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem('taskbarHero');
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.hero) Object.assign(G.hero, d.hero);
+    if (d.ups)  Object.assign(upgradeState, d.ups);
+    if (d.tier) G.tier = d.tier;
+    if (d.logs) { G.logs = d.logs; $('#log').innerHTML = G.logs.map(m => `<div>${m}</div>`).join(''); }
+  } catch (e) {}
+}
+
+/* ═══════════════════════════════════════════════
+   СТАРТ
+   ═══════════════════════════════════════════════ */
+load();
+buildShop();
+addLog('⚔️ Добро пожаловать в Taskbar Hero!');
+render();
+requestAnimationFrame(loop);
+
+setInterval(save, 5000);
+window.addEventListener('beforeunload', save);
+
+$('#reset').onclick = () => {
+  if (!confirm('Начать заново? Весь прогресс будет потерян.')) return;
+  localStorage.removeItem('taskbarHero');
+  location.reload();
+};
+</script>
+</body>
+</html>
